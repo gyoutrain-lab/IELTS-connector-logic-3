@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Band 9 Logical Connector Engine</title>
+    <style>
+        :root {
+            --bg: #f4f7f6;
+            --card-bg: #ffffff;
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --band9: #d4edda;
+            --band9-text: #155724;
+            --band67: #fff3cd;
+            --band67-text: #856404;
+            --na: #f8d7da;
+            --na-text: #721c24;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: #333; line-height: 1.6; padding: 20px; display: flex; justify-content: center; }
+        .app-container { background: var(--card-bg); max-width: 700px; width: 100%; padding: 30px; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); }
+        h2 { text-align: center; color: var(--primary); border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .prompt-box { background: #e8f4f8; padding: 15px; border-left: 5px solid var(--accent); border-radius: 4px; margin: 20px 0; font-size: 1.1em; font-weight: bold; }
+        .controls { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+        button { padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; background: var(--primary); color: white; }
+        button:hover { opacity: 0.8; }
+        .btn-audio { background: #e67e22; }
+        .btn-submit { background: #27ae60; }
+        .connector-panel { margin: 15px 0; padding: 15px; background: #fafafa; border: 1px dashed #ccc; border-radius: 8px; }
+        .connector-panel h4 { margin: 0 0 10px 0; color: #555; font-size: 0.9em; }
+        .connector-btn { background: #ecf0f1; color: #333; border: 1px solid #bdc3c7; margin: 3px; font-weight: normal; }
+        .connector-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+        textarea { width: 100%; height: 100px; padding: 12px; border: 2px solid #bdc3c7; border-radius: 8px; font-family: inherit; font-size: 1em; resize: vertical; box-sizing: border-box; margin-bottom: 15px; }
+        textarea:focus { outline: none; border-color: var(--accent); }
+        .feedback { display: none; margin-top: 20px; padding: 20px; border-radius: 8px; font-size: 1.05em; animation: fadeIn 0.5s ease-in-out; }
+        .target-syntax { margin-top: 15px; padding: 15px; background: rgba(255,255,255,0.6); border-radius: 6px; border-left: 4px solid #333; font-style: italic; }
+        .progress { text-align: center; font-size: 0.9em; color: #7f8c8d; margin-top: 20px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2>Logical Connector Engine (Band 9)</h2>
+    
+    <div class="prompt-box" id="prompt-text">Loading prompt...</div>
+    
+    <div class="controls">
+        <button class="btn-audio" onclick="playAudio('prompt')">🔊 Listen to Prompt</button>
+    </div>
+
+    <div class="connector-panel">
+        <h4>Select a connector to insert (Band 5 to Band 9 progression):</h4>
+        <div id="connector-options"></div>
+    </div>
+
+    <textarea id="user-input" placeholder="Apply your blueprint and weave the two sentences together here..."></textarea>
+    
+    <div class="controls">
+        <button class="btn-submit" onclick="evaluateResponse()">Submit & Score</button>
+        <button onclick="nextPrompt()">Next Prompt ➔</button>
+    </div>
+
+    <div id="feedback" class="feedback"></div>
+    
+    <div class="progress" id="progress-text">Item 1 of 50</div>
+</div>
+
+<script>
+// Database of 50 Prompts
+// Format: [ "Prompt Sentence 1. Prompt Sentence 2.", "Connector Category", "Band 9 Target Syntax" ]
+const database = [
+    ["Automation replaces human labor. It raises ethical concerns.", "simultaneous", "While automation supplants the manual workforce; it concurrently precipitates profound moral dilemmas."],
+    ["Hospitals adopt electronic records. Clinical errors decrease significantly.", "cause", "Whereby hospitals institutionalize electronic records; they thereby catalyze a significant decrease in clinical errors."],
+    ["Preventative medicine is costly. It reduces long-term systemic expenditure.", "contrast", "Notwithstanding that preventative medicine incurs substantial initial costs; it effectively mitigates long-term systemic expenditure."],
+    ["Telemedicine increases accessibility. It lacks the nuances of physical examinations.", "contrast", "Although telemedicine exponentially increases accessibility; it inevitably lacks the diagnostic nuances of physical examinations."],
+    ["Standardized protocols ensure safety. They can stifle clinician autonomy.", "contrast", "While standardized protocols are instrumental in ensuring patient safety; they inadvertently stifle clinician autonomy."],
+    ["Nursing staffing levels are low. Patient recovery outcomes suffer.", "cause", "Insofar as nursing staffing levels remain critically low; patient recovery outcomes consequently deteriorate."],
+    ["Genetic testing becomes affordable. It raises complex ethical dilemmas.", "simultaneous", "As genetic testing becomes increasingly affordable; it concurrently raises complex ethical dilemmas."],
+    ["Public health education is vital. It requires cultural sensitivity to be effective.", "condition", "Provided that public health education integrates cultural sensitivity; it can effectively transform community outcomes."],
+    ["Private healthcare prioritizes profit. It often creates social inequality.", "cause", "Whereby private healthcare systems prioritize financial margins; they thereby exacerbate social inequality."],
+    ["Mental health awareness grows. Stigmatization still limits access to treatment.", "contrast", "Notwithstanding the proliferation of mental health awareness; entrenched stigmatization continues to limit treatment accessibility."],
+    // 11-20
+    ["Nurses migrate for better wages. This creates a brain drain in home countries.", "cause", "Insofar as medical professionals migrate seeking superior remuneration; they invariably precipitate a brain drain in their native countries."],
+    ["International certification is mandatory. It ensures global standards of care.", "cause", "By virtue of mandating international certification; regulatory bodies thereby ensure uniform global standards of care."],
+    ["Language barriers persist. They impede effective clinical communication.", "cause", "Given that language barriers persistently remain; they consequently impede effective clinical communication."],
+    ["Professional training is repetitive. It forms lasting clinical instincts.", "contrast", "Although professional training relies heavily on repetition; it effectively cultivates indelible clinical instincts."],
+    ["Global labor transfer is increasing. Healthcare systems must harmonize standards.", "cause", "Insofar as global labor transfer accelerates; healthcare systems are consequently compelled to harmonize their operational standards."],
+    ["Recruitment agencies are active. They often exploit vulnerable healthcare workers.", "simultaneous", "While international recruitment agencies maintain active operations; they concurrently exploit vulnerable healthcare practitioners."],
+    ["Standardizing medical degrees is complex. It is essential for workforce mobility.", "contrast", "Notwithstanding the complexity inherent in standardizing medical degrees; it remains an absolute prerequisite for workforce mobility."],
+    ["Nurses study international exams. They improve their professional competitiveness.", "cause", "Whereby nursing professionals master international examination frameworks; they thereby exponentially bolster their global competitiveness."],
+    ["Remote work for nurses is limited. Clinical roles demand physical presence.", "cause", "Given that clinical roles intrinsically demand physical presence; remote work opportunities for nursing staff remain inherently limited."],
+    ["Career advancement is difficult. Many professionals seek opportunities abroad.", "cause", "Insofar as domestic career advancement presents insurmountable hurdles; a multitude of professionals consequently seek expatriate opportunities."],
+    // 21-30
+    ["Conscious practice is difficult. It is the only path to mastery.", "contrast", "Notwithstanding the rigorous difficulty of conscious practice; it remains the exclusive trajectory toward professional mastery."],
+    ["Repetition builds neural pathways. Professional fluency requires consistent drills.", "cause", "By virtue of repetition forging robust neural pathways; professional fluency inherently dictates the need for consistent clinical drills."],
+    ["Theoretical knowledge is vast. Practical skill formation requires hands-on experience.", "contrast", "While theoretical knowledge provides a vast foundation; practical skill formation necessitates rigorous hands-on experience."],
+    ["Failure is inevitable during training. It serves as a catalyst for growth.", "contrast", "Although failure is an inevitable facet of clinical training; it paradoxically serves as a vital catalyst for professional growth."],
+    ["Motivation fluctuates over time. Disciplined habits ensure project completion.", "contrast", "Notwithstanding the natural fluctuations of internal motivation; entrenched disciplinary habits guarantee systemic project completion."],
+    ["Critical thinking is a learned skill. It develops through challenging simulations.", "cause", "Insofar as critical thinking functions as an acquired competency; it is optimally cultivated through rigorous clinical simulations."],
+    ["Time management is crucial for exams. It dictates the pacing of responses.", "cause", "Given that time management is paramount during certifications; it unequivocally dictates the strategic pacing of candidate responses."],
+    ["Feedback is often uncomfortable. It is essential for objective self-improvement.", "contrast", "While receiving peer feedback frequently induces discomfort; it is fundamentally essential for objective self-improvement."],
+    ["Cognitive load is high during training. Segmentation improves retention rates.", "cause", "Whereby cognitive load peaks during intensive training; the segmentation of complex data thereby maximizes long-term retention rates."],
+    ["Professional instinct is developed. It requires exposure to diverse clinical scenarios.", "condition", "Provided that practitioners are exposed to diverse clinical scenarios; they can successfully develop acute professional instincts."],
+    // 31-40
+    ["Government funding is limited. Public services struggle to meet demand.", "cause", "Insofar as governmental fiscal allocations remain restricted; public service infrastructures consequently struggle to meet escalating demands."],
+    ["Urbanization strains infrastructure. Healthcare systems face mounting pressure.", "cause", "As rapid urbanization continuously strains municipal infrastructure; local healthcare systems concurrently face mounting operational pressure."],
+    ["Economic growth is prioritized. Environmental sustainability is often neglected.", "simultaneous", "While aggressive economic growth is heavily prioritized; environmental sustainability is concurrently relegated to the periphery."],
+    ["Education is the foundation of progress. It requires sustained financial investment.", "condition", "Provided that sustained financial investment is secured; education can effectively function as the foundation of societal progress."],
+    ["Policy changes are slow. Implementation requires widespread public support.", "cause", "Given that policy implementation dictates widespread public consensus; bureaucratic changes subsequently proceed at a glacial pace."],
+    ["Technological advancement is rapid. Regulatory frameworks struggle to keep pace.", "contrast", "Notwithstanding the rapid acceleration of technological advancements; bureaucratic regulatory frameworks continually struggle to keep pace."],
+    ["Social media influences perceptions. Misinformation complicates public health efforts.", "simultaneous", "As social media heavily dictates public perception; the proliferation of misinformation concurrently complicates epidemiological efforts."],
+    ["Demographic shifts are occurring. Healthcare must adapt to an aging population.", "cause", "Insofar as unprecedented demographic shifts are unfolding; global healthcare matrices must consequently adapt to rapidly aging populations."],
+    ["Inequality in education persists. Access to opportunity remains fragmented.", "cause", "By virtue of persistent educational inequalities; access to socioeconomic opportunities remains structurally fragmented."],
+    ["International collaboration is necessary. Global problems require unified solutions.", "cause", "Given that global crises mandate unified structural solutions; international diplomatic collaboration becomes an absolute necessity."],
+    // 41-50
+    ["Prometric exams are rigorous. They mandate high levels of preparation.", "cause", "By virtue of their rigorous methodological design; Prometric examinations thereby mandate extraordinary levels of candidate preparation."],
+    ["Clinical vignettes test reasoning. Standard reporting is a prerequisite.", "cause", "Insofar as clinical vignettes strictly evaluate diagnostic reasoning; mastery of standard reporting remains an absolute prerequisite."],
+    ["Medical terminology is a tool. It facilitates precise clinical reporting.", "cause", "Whereby medical terminology is effectively wielded as an operational tool; it effectively facilitates highly precise clinical reporting."],
+    ["Exam anxiety is common. Strategic planning mitigates performance degradation.", "contrast", "Although examination-induced anxiety is a ubiquitous phenomenon; meticulous strategic planning effectively mitigates performance degradation."],
+    ["Passing rates are low. Curriculum adjustments are urgently required.", "cause", "Given the critically low international passing rates; institutional curriculum adjustments are consequently required with absolute urgency."],
+    ["The SCFHS sets strict standards. Compliance is mandatory for licensure.", "cause", "Insofar as the SCFHS dictates stringent operational standards; absolute compliance remains mandatory to secure clinical licensure."],
+    ["Documentation accuracy is vital. It directly impacts patient legal safety.", "cause", "Whereby documentation accuracy dictates institutional integrity; it directly and unequivocally impacts patient legal safety parameters."],
+    ["Simulation training is effective. It bridges the gap between theory and practice.", "cause", "By virtue of bridging the chasm between theoretical constructs and practical application; simulation training proves highly effective."],
+    ["Peer-to-peer review is helpful. It fosters a culture of accountability.", "cause", "Insofar as peer-to-peer review actively fosters a culture of systemic accountability; it serves as a highly beneficial institutional practice."],
+    ["Lifelong learning is essential. Clinical practices evolve with new research.", "cause", "Given that clinical methodologies perpetually evolve alongside novel research; lifelong academic engagement remains professionally essential."]
+];
+
+// Connector Categories Mapping (Band 5 -> Band 9)
+const connectorTiers = {
+    "cause": ["and", "so", "therefore", "consequently", "whereby"],
+    "contrast": ["but", "although", "however", "nevertheless", "notwithstanding"],
+    "simultaneous": ["and", "also", "meanwhile", "simultaneously", "concurrently"],
+    "condition": ["if", "when", "then", "assuming", "provided that"]
+};
+
+let currentIndex = 0;
+
+function loadPrompt() {
+    const item = database[currentIndex];
+    document.getElementById('prompt-text').innerText = item[0];
+    document.getElementById('user-input').value = '';
+    document.getElementById('feedback').style.display = 'none';
+    document.getElementById('progress-text').innerText = `Item ${currentIndex + 1} of 50`;
+
+    // Load Connector Options
+    const category = item[1];
+    const options = connectorTiers[category];
+    const optionsContainer = document.getElementById('connector-options');
+    optionsContainer.innerHTML = '';
+    
+    options.forEach((word, index) => {
+        let bandLabel = index + 5; // Band 5, 6, 7, 8, 9
+        let btn = document.createElement('button');
+        btn.className = 'connector-btn';
+        btn.innerText = `${word} (B${bandLabel})`;
+        btn.onclick = () => insertText(word);
+        optionsContainer.appendChild(btn);
+    });
+}
+
+function insertText(word) {
+    const textarea = document.getElementById('user-input');
+    textarea.value += (textarea.value.length > 0 && !textarea.value.endsWith(' ') ? ' ' : '') + word + ' ';
+    textarea.focus();
+}
+
+function playAudio(type, text = "") {
+    window.speechSynthesis.cancel(); // Stop current audio
+    let message = "";
+    if (type === 'prompt') {
+        message = document.getElementById('prompt-text').innerText;
+    } else {
+        message = text;
+    }
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.rate = 0.95; // Slightly slower for clarity
+    window.speechSynthesis.speak(utterance);
+}
+
+function evaluateResponse() {
+    const item = database[currentIndex];
+    const input = document.getElementById('user-input').value.trim().toLowerCase();
+    const fb = document.getElementById('feedback');
+    const targetSyntax = item[2];
+    
+    // Get the target Band 9 connector for this specific category
+    const band9Connector = connectorTiers[item[1]][4]; 
+    const band8Connector = connectorTiers[item[1]][3];
+    const band7Connector = connectorTiers[item[1]][2];
+
+    let score = "NA";
+    let message = "Keep trying! You need to connect the two ideas logically.";
+    let cssClass = "na";
+
+    // Validation Logic
+    const hasSemicolon = input.includes(';') || input.includes(',');
+    
+    if (input.length < 10) {
+        score = "NA";
+        message = "Input is too short. Please weave the two sentences together.";
+    } else if (input.includes(band9Connector) && hasSemicolon) {
+        score = "Band 9";
+        message = `Outstanding. You successfully integrated the ideas using the complex subordinating connector '${band9Connector}' with proper punctuation.`;
+        cssClass = "band9";
+    } else if (input.includes(band8Connector) || input.includes(band7Connector) || (input.includes(band9Connector) && !hasSemicolon)) {
+        score = "Band 6-7";
+        message = "Good attempt. Your logic is sound, but to reach Band 9, you must use highest-tier subordinating connectors and complex punctuation (like a semicolon).";
+        cssClass = "band67";
+    } else {
+        score = "Band 5-6";
+        message = "Your sentence relies on basic conjunctions. Review the highest tier connector options to elevate your syntactic complexity.";
+        cssClass = "na";
+    }
+
+    // Display Feedback
+    fb.className = `feedback ${cssClass}`;
+    fb.style.display = 'block';
+    fb.innerHTML = `
+        <strong>Result: ${score}</strong><br>
+        ${message}
+        <div class="target-syntax">
+            <strong>Target Band 9 Blueprint:</strong><br>
+            ${targetSyntax}
+        </div>
+    `;
+
+    // Audio Feedback
+    playAudio('feedback', `Scored as ${score}. ${message}`);
+}
+
+function nextPrompt() {
+    currentIndex = (currentIndex + 1) % database.length;
+    loadPrompt();
+}
+
+// Initialize on load
+window.onload = loadPrompt;
+</script>
+
+</body>
+</html>
